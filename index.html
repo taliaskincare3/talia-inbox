@@ -153,7 +153,8 @@ const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const t = s => s ? new Date(s).getTime() : 0;
 const phone = w => w ? '+' + w : '';
 const label = c => c.profile_name || phone(c.wa_id);
-const needsReply = c => c.status !== 'done' && c.last_inbound_at && t(c.last_inbound_at) >= t(c.last_message_at);
+const awaiting = c => c.status !== 'done' && c.last_inbound_at && t(c.last_inbound_at) >= t(c.last_message_at);
+const needsReply = c => awaiting(c) && winLeft(c) > 0;
 const lockedByOther = c => c.status === 'in_progress' && c.locked_by && c.locked_by !== OWNER && Date.now() - t(c.locked_at) < LOCK_MS;
 const mine = c => c && c.status === 'in_progress' && c.locked_by === OWNER;
 const winLeft = c => c && c.last_inbound_at ? DAY_MS - (Date.now() - t(c.last_inbound_at)) : -1;
@@ -208,7 +209,12 @@ function start() {
   loadConvs();
   channel = sb.channel('inbox')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, p => {
-      if (p.eventType === 'DELETE') convs.delete(p.old.id); else convs.set(p.new.id, p.new);
+      if (p.eventType === 'DELETE') { if (p.old && p.old.id) convs.delete(p.old.id); else return loadConvs(); }
+      else {
+        const row = Object.assign({}, convs.get(p.new && p.new.id), p.new);
+        if (!row.id || !row.wa_id) return loadConvs(); // partial payload: refetch instead of showing a broken row
+        convs.set(row.id, row);
+      }
       renderList();
       if (p.new && p.new.id === cur) renderThreadChrome();
     })
@@ -249,6 +255,7 @@ function renderList() {
     li.append(mk('span', 'nm', label(c)), mk('span', 'tm', ago(c.last_message_at)));
     const meta = mk('div', 'meta');
     if (needsReply(c)) meta.append(mk('span', 'tag wait', 'ממתינה לתשובה'));
+    else if (awaiting(c)) meta.append(mk('span', 'tag lock', 'החלון נסגר'));
     if (lockedByOther(c)) meta.append(mk('span', 'tag lock', 'בטיפול במחשב אחר'));
     if (c.unread_count > 0) meta.append(mk('span', 'badge', String(c.unread_count)));
     li.append(meta);
@@ -289,7 +296,7 @@ function renderThreadChrome() {
   const left = winLeft(c), w = $('win');
   w.className = left <= 0 ? 'closed' : left < 3600e3 ? 'low' : '';
   w.textContent = left <= 0 ? 'חלון 24 השעות נסגר' : `נותרו ${hm(left)} שע׳ לתשובה`;
-  $('done').hidden = c.status === 'done';
+  $('done').hidden = c.status === 'done' || lockedByOther(c);
   renderComposer(c, left);
 }
 
