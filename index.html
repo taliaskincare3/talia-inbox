@@ -324,11 +324,11 @@ function renderComposer(c, left) {
     drafts.set(c.id, ta.value);
     if (Date.now() - lastBeat > 2 * 60e3) claim(c.id);
   });
-  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
   const row = mk('div', 'row');
   const err = mk('span', ''); err.id = 'sendErr'; err.setAttribute('role', 'alert');
   const b = mk('button', 'btn', 'שליחה'); b.id = 'sendBtn'; b.onclick = send;
-  row.append(mk('span', 'hint', 'Ctrl+Enter לשליחה'), err, b);
+  row.append(mk('span', 'hint', 'Enter לשליחה · Shift+Enter לשורה חדשה'), err, b);
   box.append(ta, row);
 }
 function saveDraft() { const ta = $('ta'); const id = $('composer').dataset.id; if (ta && id) drafts.set(id, ta.value); }
