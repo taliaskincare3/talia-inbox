@@ -140,7 +140,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 const SB_URL = 'https://wgyugcuyqehskmnsajvr.supabase.co';
 const SB_KEY = 'sb_publishable_DYWKnwhIOA-A7dHw46kOEA_BRMiUYWO';
 const SEND_URL = 'https://taliaskincare.app.n8n.cloud/webhook/a003-send';
-const LOCK_MS = 15 * 60e3, DAY_MS = 24 * 3600e3;
+const DAY_MS = 24 * 3600e3;
 
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
@@ -149,7 +149,7 @@ try { OWNER = localStorage.getItem('inboxOwner') || crypto.randomUUID(); localSt
 catch { OWNER = crypto.randomUUID(); }
 
 const convs = new Map();
-let cur = null, msgs = [], tab = 'open', channel = null, lastBeat = 0;
+let cur = null, msgs = [], tab = 'open', channel = null, takenFromMe = null;
 const drafts = new Map();
 
 /* ---------- helpers ---------- */
@@ -159,7 +159,7 @@ const phone = w => w ? '+' + w : '';
 const label = c => c.profile_name || phone(c.wa_id);
 const awaiting = c => c.status !== 'done' && c.last_inbound_at && t(c.last_inbound_at) >= t(c.last_message_at);
 const needsReply = c => awaiting(c) && winLeft(c) > 0;
-const lockedByOther = c => c.status === 'in_progress' && c.locked_by && c.locked_by !== OWNER && Date.now() - t(c.locked_at) < LOCK_MS;
+const lockedByOther = c => c.status === 'in_progress' && c.locked_by && c.locked_by !== OWNER;
 const mine = c => c && c.status === 'in_progress' && c.locked_by === OWNER;
 const winLeft = c => c && c.last_inbound_at ? DAY_MS - (Date.now() - t(c.last_inbound_at)) : -1;
 function ago(s) {
@@ -202,8 +202,11 @@ async function loadMsgs(id) {
 }
 async function claim(id) {
   const { data } = await sb.rpc('claim_conversation', { p_id: id, p_owner: OWNER });
-  lastBeat = Date.now();
   return !!data;
+}
+async function take(id) {
+  takenFromMe = null;
+  await sb.rpc('take_conversation', { p_id: id, p_owner: OWNER });
 }
 async function release(id) {
   const c = id && convs.get(id);
@@ -216,8 +219,10 @@ function start() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, p => {
       if (p.eventType === 'DELETE') { if (p.old && p.old.id) convs.delete(p.old.id); else return loadConvs(); }
       else {
-        const row = Object.assign({}, convs.get(p.new && p.new.id), p.new);
+        const prev = convs.get(p.new && p.new.id);
+        const row = Object.assign({}, prev, p.new);
         if (!row.id || !row.wa_id) return loadConvs(); // partial payload: refetch instead of showing a broken row
+        if (row.id === cur && mine(prev) && lockedByOther(row)) takenFromMe = row.id;
         convs.set(row.id, row);
       }
       renderList();
@@ -265,7 +270,7 @@ function renderList() {
     const meta = mk('div', 'meta');
     if (needsReply(c)) meta.append(mk('span', 'tag wait', 'ממתינה לתשובה'));
     else if (awaiting(c)) meta.append(mk('span', 'tag lock', 'החלון נסגר'));
-    if (lockedByOther(c)) meta.append(mk('span', 'tag lock', 'בטיפול במחשב אחר'));
+    if (lockedByOther(c)) meta.append(mk('span', 'tag lock', 'בטיפול במחשב השני'));
     if (c.unread_count > 0) meta.append(mk('span', 'badge', String(c.unread_count)));
     li.append(meta);
     li.onclick = () => openConv(c.id);
@@ -370,19 +375,17 @@ function renderComposer(c, left) {
     let msg, act = null;
     if (left <= 0) msg = 'חלון 24 השעות נסגר. אפשר לענות רק אחרי שהלקוחה תכתוב שוב.';
     else if (c.status === 'done') { msg = 'השיחה סומנה כטופלה.'; act = 'לקחת לטיפול'; }
-    else if (lockedByOther(c)) msg = 'השיחה בטיפול במחשב אחר. אם אין שם פעילות 15 דקות, אפשר יהיה לקחת אותה.';
+    else if (lockedByOther(c) && takenFromMe === c.id) { msg = 'השיחה עברה למחשב השני. הטיוטה שלך נשמרה.'; act = 'לקחת בחזרה'; }
+    else if (lockedByOther(c)) { msg = 'השיחה בטיפול במחשב השני.'; act = 'לקחת לטיפול'; }
     else { msg = 'השיחה לא בטיפול שלך.'; act = 'לקחת לטיפול'; }
     n.append(mk('p', '', msg));
-    if (act) { const b = mk('button', 'btn sec', act); b.onclick = async () => { await claim(c.id); }; n.append(b); }
+    if (act) { const b = mk('button', 'btn sec', act); b.onclick = async () => { b.disabled = true; await take(c.id); }; n.append(b); }
     box.append(n);
     return;
   }
   const ta = mk('textarea'); ta.id = 'ta'; ta.placeholder = 'כתבי תשובה…'; ta.maxLength = 4096;
   ta.value = drafts.get(c.id) || '';
-  ta.addEventListener('input', () => {
-    drafts.set(c.id, ta.value);
-    if (Date.now() - lastBeat > 2 * 60e3) claim(c.id);
-  });
+  ta.addEventListener('input', () => { drafts.set(c.id, ta.value); });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
   const row = mk('div', 'row');
   const err = mk('span', ''); err.id = 'sendErr'; err.setAttribute('role', 'alert');
