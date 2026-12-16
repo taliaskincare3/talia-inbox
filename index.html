@@ -74,6 +74,10 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 .m.in{align-self:flex-start;background:var(--alt);border:1px solid var(--line)}
 .m.out{align-self:flex-end;background:var(--mist);border:1px solid var(--sky)}
 .m.media{font-style:italic;color:var(--ink2)}
+.m.img{padding:4px}
+.m.img img{display:block;max-width:280px;max-height:320px;min-height:80px;min-width:120px;object-fit:cover;background:var(--mist);border-radius:2px;cursor:zoom-in}
+.m.img .cap{padding:6px 10px 0}
+.m.img small{padding:0 10px}
 .m small{display:block;font-size:12px;color:var(--mute);margin-top:4px;text-align:end}
 .m small .st.read{color:var(--blue)}
 .m small .st.failed{color:var(--warn)}
@@ -395,6 +399,14 @@ function renderComposer(c, left) {
 }
 function saveDraft() { const ta = $('ta'); const id = $('composer').dataset.id; if (ta && id) drafts.set(id, ta.value); }
 
+const urls = new Map();
+function mediaUrl(path) {
+  const hit = urls.get(path);
+  if (hit && hit.exp > Date.now()) return hit.p;
+  const p = sb.storage.from('inbox-media').createSignedUrl(path, 3600).then(r => r.data ? r.data.signedUrl : null);
+  urls.set(path, { p, exp: Date.now() + 50 * 60e3 });
+  return p;
+}
 const STATUS = { sent: ['✓', 'נשלחה'], delivered: ['✓✓', 'נמסרה'], read: ['✓✓', 'נקראה'], failed: ['!', 'השליחה נכשלה'] };
 function renderMsgs(scroll) {
   const box = $('msgs');
@@ -404,7 +416,16 @@ function renderMsgs(scroll) {
   for (const m of msgs) {
     const d = new Date(m.created_at).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
     if (d !== day) { box.append(mk('div', 'day', d)); day = d; }
-    const el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`, m.body || '');
+    let el;
+    if (m.media_path) {
+      el = mk('div', `m ${m.direction} img`);
+      const a = document.createElement('a'); a.target = '_blank'; a.rel = 'noopener';
+      const img = document.createElement('img'); img.alt = 'תמונה מהלקוחה'; img.loading = 'lazy';
+      mediaUrl(m.media_path).then(u => { if (u) { img.src = u; a.href = u; } });
+      a.append(img); el.append(a);
+      const cap = (m.body || '').split('\n').slice(1).join('\n');
+      if (cap) el.append(mk('div', 'cap', cap));
+    } else el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`, m.body || '');
     const sm = mk('small', '', new Date(m.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }));
     if (m.direction === 'out' && STATUS[m.status]) {
       const st = mk('span', `st ${m.status}`, ' ' + STATUS[m.status][0]); st.title = STATUS[m.status][1];
