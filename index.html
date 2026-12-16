@@ -3,94 +3,377 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>A003 spike</title>
+<meta name="robots" content="noindex, nofollow">
+<title>תיבת שירות 444</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
-  input, button { font: inherit; padding: 6px 10px; margin: 4px 0; }
-  #log { background: #f4f4f4; padding: 12px; white-space: pre-wrap; font-family: monospace; font-size: 13px; min-height: 120px; }
-  .ok { color: #0a7a2f; } .bad { color: #b00020; }
+:root{--ink:#303E49;--ink2:#3F515F;--blue:#6FA9C2;--sky:#B6D8F1;--mist:#e6f1fa;--alt:#f7f7f6;--line:#e4e7ea;--input:#d1d1d1;--warn:#b5533c;--mute:#6b7780;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:300 16px/1.5 Assistant,system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{background:var(--ink);color:#fff;border:1px solid var(--blue);border-radius:2px;padding:10px 22px;font-weight:400;transition:background .15s,color .15s}
+.btn:hover:not(:disabled){background:#fff;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sec{background:#fff;color:var(--ink)}
+.btn.sec:hover:not(:disabled){background:var(--ink);color:#fff}
+.link{background:none;border:0;padding:6px 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+header{height:64px;display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid var(--line)}
+header img{height:26px;width:auto}
+header h1{font-size:18px;font-weight:400;margin:0;padding-inline-start:16px;border-inline-start:1px solid var(--line);letter-spacing:.02em}
+header .sp{flex:1}
+#live{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
+#live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--input)}
+#live.on::before{background:var(--blue)}
+
+#login{max-width:360px;margin:12vh auto 0;padding:0 16px;text-align:center}
+#login img{height:40px;margin-bottom:28px}
+#login h2{font-weight:400;font-size:26px;margin:0 0 24px}
+#login form{display:grid;gap:12px;text-align:start}
+#login input{width:100%;padding:12px 14px;border:1px solid var(--input);border-radius:2px;font-size:16px;background:#fff}
+#login .btn{margin-top:8px;padding:12px}
+#loginErr{color:var(--warn);min-height:24px;font-size:15px}
+
+#app{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 64px)}
+aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;gap:4px;padding:14px 16px 10px}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:8px 4px;font-weight:400;color:var(--mute)}
+.tabs button.on{color:var(--ink);border-color:var(--ink)}
+#list{list-style:none;margin:0;padding:0 0 16px;overflow-y:auto;flex:1}
+#list li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:14px 18px;border-bottom:1px solid var(--line);cursor:pointer;border-inline-start:3px solid transparent}
+#list li:hover{background:#fff}
+#list li.cur{background:#fff;border-inline-start-color:var(--blue)}
+#list .nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .tm{font-size:13px;color:var(--mute);text-align:end}
+#list .meta{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.tag{border:1px solid var(--blue);border-radius:2px;padding:0 6px;font-size:12px;color:var(--ink)}
+.tag.wait{background:var(--mist);border-color:var(--sky)}
+.tag.lock{border-color:var(--input);color:var(--mute)}
+.badge{margin-inline-start:auto;background:var(--ink);color:#fff;border-radius:10px;min-width:20px;height:20px;padding:0 6px;font-size:12px;display:inline-grid;place-items:center;font-weight:500}
+.empty{color:var(--mute);text-align:center;padding:48px 24px}
+
+#thread{display:flex;flex-direction:column;overflow:hidden}
+#th{display:flex;align-items:center;gap:16px;padding:14px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#th .who{flex:1}
+#th .who b{display:block;font-weight:500;font-size:19px}
+#th .who span{font-size:14px;color:var(--mute);direction:ltr;unicode-bidi:isolate}
+#win{font-size:14px;padding:4px 10px;border-radius:2px;background:var(--mist)}
+#win.low{background:#f6e7e2;color:var(--warn)}
+#win.closed{background:var(--alt);color:var(--mute)}
+#msgs{flex:1;overflow-y:auto;padding:24px 28px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.day{align-self:center;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.m{max-width:min(560px,78%);padding:10px 14px;border-radius:2px;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.in{align-self:flex-start;background:var(--alt);border:1px solid var(--line)}
+.m.out{align-self:flex-end;background:var(--mist);border:1px solid var(--sky)}
+.m.media{font-style:italic;color:var(--ink2)}
+.m small{display:block;font-size:12px;color:var(--mute);margin-top:4px;text-align:end}
+.m small .st.read{color:var(--blue)}
+.m small .st.failed{color:var(--warn)}
+
+#composer{border-top:1px solid var(--line);padding:16px 28px 20px;background:#fff}
+#composer textarea{width:100%;min-height:84px;max-height:240px;resize:vertical;padding:12px 14px;border:1px solid var(--input);border-radius:2px;font-size:16px;font-weight:300}
+#composer .row{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+#composer .hint{font-size:13px;color:var(--mute);flex:1}
+#sendErr{color:var(--warn);font-size:15px}
+.note{background:var(--alt);border:1px solid var(--line);padding:14px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.note p{margin:0;flex:1}
+#none{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:24px}
+#none img{height:30px;opacity:.35;margin-bottom:12px}
+
+@media(max-width:800px){#app{grid-template-columns:1fr}#app.open aside{display:none}#app:not(.open) #thread{display:none}#th,#msgs,#composer{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<h1>A003 spike</h1>
+<header>
+  <img src="logo.svg" alt="TALIA">
+  <h1>תיבת שירות 444</h1>
+  <span class="sp"></span>
+  <span id="live" hidden>מחובר</span>
+  <button id="out" class="link" hidden>יציאה</button>
+</header>
 
-<section id="login">
-  <input id="email" type="email" placeholder="אימייל" autocomplete="username"><br>
-  <input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password"><br>
-  <button id="btnLogin">כניסה</button>
+<section id="login" hidden>
+  <h2>כניסה לתיבה</h2>
+  <form id="lf">
+    <input id="em" type="email" placeholder="אימייל" autocomplete="username" required>
+    <input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password" required>
+    <div id="loginErr" role="alert"></div>
+    <button class="btn" type="submit">כניסה</button>
+  </form>
 </section>
 
-<section id="tests" hidden>
-  <p>מחוברת. מאזינה לשינויים בטבלאות.</p>
-  <button id="btnW2">בדיקה 2: קריאה ל־n8n עם JWT</button>
-  <button id="btnW2bad">בדיקה 3: קריאה בלי JWT (אמור להיכשל)</button>
-  <button id="btnOut">יציאה</button>
-</section>
+<div id="app" hidden>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button id="tOpen" class="on" role="tab">פתוחות</button>
+      <button id="tDone" role="tab">טופלו</button>
+    </div>
+    <ul id="list"></ul>
+  </aside>
+  <section id="thread">
+    <div id="none"><div><img src="logo.svg" alt=""><br>בחרי שיחה מהרשימה</div></div>
+    <div id="th" hidden>
+      <button id="back" class="link" hidden>→ לרשימה</button>
+      <div class="who"><b id="thName"></b><span id="thPhone"></span></div>
+      <span id="win"></span>
+      <button id="done" class="btn sec">סימון כטופלה</button>
+    </div>
+    <div id="msgs" hidden></div>
+    <div id="composer" hidden></div>
+  </section>
+</div>
 
-<h3>יומן</h3>
-<div id="log"></div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
-const SUPABASE_URL = 'https://wgyugcuyqehskmnsajvr.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_DYWKnwhIOA-A7dHw46kOEA_BRMiUYWO';
-const W2_URL = 'https://taliaskincare.app.n8n.cloud/webhook/a003-spike';
+{
+const SB_URL = 'https://wgyugcuyqehskmnsajvr.supabase.co';
+const SB_KEY = 'sb_publishable_DYWKnwhIOA-A7dHw46kOEA_BRMiUYWO';
+const SEND_URL = 'https://taliaskincare.app.n8n.cloud/webhook/a003-send';
+const LOCK_MS = 15 * 60e3, DAY_MS = 24 * 3600e3;
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
-const log = (msg, cls) => {
-  const line = document.createElement('div');
-  line.textContent = new Date().toLocaleTimeString('he-IL') + '  ' + msg;
-  if (cls) line.className = cls;
-  $('log').prepend(line);
-};
+let OWNER;
+try { OWNER = localStorage.getItem('inboxOwner') || crypto.randomUUID(); localStorage.setItem('inboxOwner', OWNER); }
+catch { OWNER = crypto.randomUUID(); }
 
-function listen() {
-  sb.channel('spike')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' },
-        p => log('בדיקה 1 ✓ זמן אמת: ' + p.eventType + ' ב־messages', 'ok'))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' },
-        p => log('בדיקה 1 ✓ זמן אמת: ' + p.eventType + ' ב־conversations', 'ok'))
-    .subscribe(s => log('ערוץ זמן אמת: ' + s, s === 'SUBSCRIBED' ? 'ok' : null));
+const convs = new Map();
+let cur = null, msgs = [], tab = 'open', channel = null, lastBeat = 0;
+const drafts = new Map();
+
+/* ---------- helpers ---------- */
+const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const t = s => s ? new Date(s).getTime() : 0;
+const phone = w => w ? '+' + w : '';
+const label = c => c.profile_name || phone(c.wa_id);
+const needsReply = c => c.status !== 'done' && c.last_inbound_at && t(c.last_inbound_at) >= t(c.last_message_at);
+const lockedByOther = c => c.status === 'in_progress' && c.locked_by && c.locked_by !== OWNER && Date.now() - t(c.locked_at) < LOCK_MS;
+const mine = c => c && c.status === 'in_progress' && c.locked_by === OWNER;
+const winLeft = c => c && c.last_inbound_at ? DAY_MS - (Date.now() - t(c.last_inbound_at)) : -1;
+function ago(s) {
+  const d = (Date.now() - t(s)) / 60e3;
+  if (d < 1) return 'עכשיו';
+  if (d < 60) return `לפני ${Math.floor(d)} דק׳`;
+  if (d < 1440) return new Date(s).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  return new Date(s).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+}
+const hm = ms => { const m = Math.max(0, Math.floor(ms / 60e3)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+
+/* ---------- auth ---------- */
+$('lf').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
+  if (error) $('loginErr').textContent = 'האימייל או הסיסמה לא נכונים';
+});
+$('out').onclick = async () => { await release(cur); await sb.auth.signOut(); };
+
+sb.auth.onAuthStateChange((ev, session) => {
+  const on = !!session;
+  $('login').hidden = on; $('app').hidden = !on; $('out').hidden = !on; $('live').hidden = !on;
+  if (on && !channel) setTimeout(start, 0); // defer: supabase-js can deadlock on calls inside this callback
+  if (!on && channel) { sb.removeChannel(channel); channel = null; convs.clear(); cur = null; }
+});
+
+/* ---------- data ---------- */
+async function loadConvs() {
+  const { data, error } = await sb.from('conversations').select('*').order('last_message_at', { ascending: false }).limit(300);
+  if (error) return;
+  convs.clear();
+  for (const c of data) convs.set(c.id, c);
+  renderList(); renderThreadChrome();
+}
+async function loadMsgs(id) {
+  const { data } = await sb.from('messages').select('*').eq('conversation_id', id).order('created_at', { ascending: true }).limit(1000);
+  if (cur === id) { msgs = data || []; renderMsgs(true); }
+}
+async function claim(id) {
+  const { data } = await sb.rpc('claim_conversation', { p_id: id, p_owner: OWNER });
+  lastBeat = Date.now();
+  return !!data;
+}
+async function release(id) {
+  const c = id && convs.get(id);
+  if (mine(c)) await sb.from('conversations').update({ status: 'open', locked_by: null, locked_at: null }).eq('id', id).eq('locked_by', OWNER);
 }
 
-async function showState() {
-  const { data } = await sb.auth.getSession();
-  const on = !!data.session;
-  $('login').hidden = on;
-  $('tests').hidden = !on;
-  if (on) listen();
+function start() {
+  loadConvs();
+  channel = sb.channel('inbox')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, p => {
+      if (p.eventType === 'DELETE') convs.delete(p.old.id); else convs.set(p.new.id, p.new);
+      renderList();
+      if (p.new && p.new.id === cur) renderThreadChrome();
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => {
+      if (p.new.conversation_id !== cur) return;
+      if (!msgs.some(m => m.id === p.new.id)) { msgs.push(p.new); renderMsgs(true); }
+      if (p.new.direction === 'in' && mine(convs.get(cur))) sb.from('conversations').update({ unread_count: 0 }).eq('id', cur);
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => {
+      const i = msgs.findIndex(m => m.id === p.new.id);
+      if (i > -1) { msgs[i] = p.new; renderMsgs(false); }
+    })
+    .subscribe(s => {
+      $('live').classList.toggle('on', s === 'SUBSCRIBED');
+      $('live').textContent = s === 'SUBSCRIBED' ? 'מחובר' : 'מתחבר…';
+      if (s === 'SUBSCRIBED') { loadConvs(); if (cur) loadMsgs(cur); }
+    });
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && channel) { loadConvs(); if (cur) loadMsgs(cur); } });
 
-$('btnLogin').onclick = async () => {
-  const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pw').value });
-  if (error) return log('כניסה נכשלה: ' + error.message, 'bad');
-  log('כניסה הצליחה', 'ok');
-  showState();
-};
-
-$('btnOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-
-async function callW2(withJwt) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (withJwt) {
-    const { data } = await sb.auth.getSession();
-    headers.Authorization = 'Bearer ' + data.session.access_token;
+/* ---------- list ---------- */
+function sorted() {
+  const arr = [...convs.values()].filter(c => tab === 'done' ? c.status === 'done' : c.status !== 'done');
+  if (tab === 'done') return arr.sort((a, b) => t(b.last_message_at) - t(a.last_message_at));
+  return arr.sort((a, b) => {
+    const na = needsReply(a), nb = needsReply(b);
+    if (na !== nb) return na ? -1 : 1;
+    return na ? t(a.last_inbound_at) - t(b.last_inbound_at) : t(b.last_message_at) - t(a.last_message_at);
+  });
+}
+function renderList() {
+  const ul = $('list'); ul.textContent = '';
+  const arr = sorted();
+  if (!arr.length) ul.append(mk('li', 'empty', tab === 'done' ? 'אין שיחות שטופלו' : 'אין שיחות פתוחות'));
+  for (const c of arr) {
+    const li = mk('li', c.id === cur ? 'cur' : '');
+    li.tabIndex = 0;
+    li.append(mk('span', 'nm', label(c)), mk('span', 'tm', ago(c.last_message_at)));
+    const meta = mk('div', 'meta');
+    if (needsReply(c)) meta.append(mk('span', 'tag wait', 'ממתינה לתשובה'));
+    if (lockedByOther(c)) meta.append(mk('span', 'tag lock', 'בטיפול במחשב אחר'));
+    if (c.unread_count > 0) meta.append(mk('span', 'badge', String(c.unread_count)));
+    li.append(meta);
+    li.onclick = () => openConv(c.id);
+    li.onkeydown = e => { if (e.key === 'Enter') openConv(c.id); };
+    ul.append(li);
   }
+  const unread = [...convs.values()].reduce((s, c) => s + (c.status !== 'done' ? c.unread_count : 0), 0);
+  document.title = (unread ? `(${unread}) ` : '') + 'תיבת שירות 444';
+}
+$('tOpen').onclick = () => { tab = 'open'; $('tOpen').classList.add('on'); $('tDone').classList.remove('on'); renderList(); };
+$('tDone').onclick = () => { tab = 'done'; $('tDone').classList.add('on'); $('tOpen').classList.remove('on'); renderList(); };
+
+/* ---------- thread ---------- */
+async function openConv(id) {
+  if (cur && cur !== id) { saveDraft(); await release(cur); }
+  cur = id; msgs = [];
+  $('app').classList.add('open');
+  renderList(); renderThreadChrome(); renderMsgs(true);
+  const c = convs.get(id);
+  if (c && c.status !== 'done' && !lockedByOther(c)) await claim(id);
+  loadMsgs(id);
+}
+$('back').onclick = async () => { saveDraft(); await release(cur); cur = null; $('app').classList.remove('open'); renderList(); renderThreadChrome(); };
+$('done').onclick = async () => {
+  if (!cur) return;
+  saveDraft();
+  await sb.from('conversations').update({ status: 'done', locked_by: null, locked_at: null, unread_count: 0 }).eq('id', cur);
+};
+
+function renderThreadChrome() {
+  const c = cur && convs.get(cur);
+  $('none').hidden = !!c; $('th').hidden = !c; $('msgs').hidden = !c; $('composer').hidden = !c;
+  $('back').hidden = !(c && matchMedia('(max-width:800px)').matches);
+  if (!c) return;
+  $('thName').textContent = label(c);
+  $('thPhone').textContent = c.profile_name ? phone(c.wa_id) : '';
+  const left = winLeft(c), w = $('win');
+  w.className = left <= 0 ? 'closed' : left < 3600e3 ? 'low' : '';
+  w.textContent = left <= 0 ? 'חלון 24 השעות נסגר' : `נותרו ${hm(left)} שע׳ לתשובה`;
+  $('done').hidden = c.status === 'done';
+  renderComposer(c, left);
+}
+
+function renderComposer(c, left) {
+  const box = $('composer');
+  const editable = mine(c) && left > 0;
+  if (editable && box.dataset.mode === 'edit' && box.dataset.id === c.id) return; // keep focus & text
+  saveDraft();
+  box.textContent = ''; box.dataset.id = c.id; box.dataset.mode = editable ? 'edit' : 'note';
+  if (!editable) {
+    const n = mk('div', 'note');
+    let msg, act = null;
+    if (left <= 0) msg = 'חלון 24 השעות נסגר. אפשר לענות רק אחרי שהלקוחה תכתוב שוב.';
+    else if (c.status === 'done') { msg = 'השיחה סומנה כטופלה.'; act = 'לקחת לטיפול'; }
+    else if (lockedByOther(c)) msg = 'השיחה בטיפול במחשב אחר. אם אין שם פעילות 15 דקות, אפשר יהיה לקחת אותה.';
+    else { msg = 'השיחה לא בטיפול שלך.'; act = 'לקחת לטיפול'; }
+    n.append(mk('p', '', msg));
+    if (act) { const b = mk('button', 'btn sec', act); b.onclick = async () => { await claim(c.id); }; n.append(b); }
+    box.append(n);
+    return;
+  }
+  const ta = mk('textarea'); ta.id = 'ta'; ta.placeholder = 'כתבי תשובה…'; ta.maxLength = 4096;
+  ta.value = drafts.get(c.id) || '';
+  ta.addEventListener('input', () => {
+    drafts.set(c.id, ta.value);
+    if (Date.now() - lastBeat > 2 * 60e3) claim(c.id);
+  });
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+  const row = mk('div', 'row');
+  const err = mk('span', ''); err.id = 'sendErr'; err.setAttribute('role', 'alert');
+  const b = mk('button', 'btn', 'שליחה'); b.id = 'sendBtn'; b.onclick = send;
+  row.append(mk('span', 'hint', 'Ctrl+Enter לשליחה'), err, b);
+  box.append(ta, row);
+}
+function saveDraft() { const ta = $('ta'); const id = $('composer').dataset.id; if (ta && id) drafts.set(id, ta.value); }
+
+const STATUS = { sent: ['✓', 'נשלחה'], delivered: ['✓✓', 'נמסרה'], read: ['✓✓', 'נקראה'], failed: ['!', 'השליחה נכשלה'] };
+function renderMsgs(scroll) {
+  const box = $('msgs');
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.textContent = '';
+  let day = '';
+  for (const m of msgs) {
+    const d = new Date(m.created_at).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (d !== day) { box.append(mk('div', 'day', d)); day = d; }
+    const el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`, m.body || '');
+    const sm = mk('small', '', new Date(m.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }));
+    if (m.direction === 'out' && STATUS[m.status]) {
+      const st = mk('span', `st ${m.status}`, ' ' + STATUS[m.status][0]); st.title = STATUS[m.status][1];
+      sm.append(st);
+    }
+    el.append(sm);
+    box.append(el);
+  }
+  if (scroll || nearBottom) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- send ---------- */
+const ERR = { 400: 'ההודעה ריקה או ארוכה מדי.', 401: 'פג תוקף הכניסה. צאי והיכנסי שוב.', 404: 'השליחה עוד לא פעילה.', 409: 'חלון 24 השעות נסגר.', 502: 'WhatsApp לא קיבל את ההודעה. נסי שוב בעוד רגע.' };
+async function send() {
+  const ta = $('ta'), btn = $('sendBtn'), err = $('sendErr');
+  if (!ta || !cur) return;
+  const text = ta.value.trim();
+  if (!text) return;
+  btn.disabled = true; btn.textContent = 'שולחת…'; err.textContent = '';
+  const id = cur;
   try {
-    const r = await fetch(W2_URL, { method: 'POST', headers, body: JSON.stringify({ text: 'ping' }) });
-    const body = await r.text();
-    const pass = withJwt ? r.status === 200 : r.status === 401;
-    log((withJwt ? 'בדיקה 2' : 'בדיקה 3') + (pass ? ' ✓ ' : ' ✗ ') + r.status + ' ' + body, pass ? 'ok' : 'bad');
-  } catch (e) {
-    log((withJwt ? 'בדיקה 2' : 'בדיקה 3') + ' ✗ שגיאת רשת/CORS: ' + e.message, 'bad');
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(SEND_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session ? session.access_token : '') },
+      body: JSON.stringify({ conversation_id: id, text })
+    });
+    if (r.ok) { drafts.delete(id); if ($('ta') && cur === id) $('ta').value = ''; }
+    else err.textContent = ERR[r.status] || `השליחה נכשלה (${r.status}).`;
+  } catch {
+    err.textContent = 'אין חיבור לשרת. ההודעה לא נשלחה.';
   }
+  if ($('sendBtn')) { $('sendBtn').disabled = false; $('sendBtn').textContent = 'שליחה'; }
 }
-$('btnW2').onclick = () => callW2(true);
-$('btnW2bad').onclick = () => callW2(false);
 
-showState();
+/* ---------- clock ---------- */
+setInterval(() => { if (!$('app').hidden) { renderList(); renderThreadChrome(); } }, 30e3);
+}
 </script>
 </body>
 </html>
