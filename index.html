@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A003 spike</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  input, button { font: inherit; padding: 6px 10px; margin: 4px 0; }
+  #log { background: #f4f4f4; padding: 12px; white-space: pre-wrap; font-family: monospace; font-size: 13px; min-height: 120px; }
+  .ok { color: #0a7a2f; } .bad { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>A003 spike</h1>
+
+<section id="login">
+  <input id="email" type="email" placeholder="אימייל" autocomplete="username"><br>
+  <input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password"><br>
+  <button id="btnLogin">כניסה</button>
+</section>
+
+<section id="tests" hidden>
+  <p>מחוברת. מאזינה לשינויים בטבלאות.</p>
+  <button id="btnW2">בדיקה 2: קריאה ל־n8n עם JWT</button>
+  <button id="btnW2bad">בדיקה 3: קריאה בלי JWT (אמור להיכשל)</button>
+  <button id="btnOut">יציאה</button>
+</section>
+
+<h3>יומן</h3>
+<div id="log"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://wgyugcuyqehskmnsajvr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_DYWKnwhIOA-A7dHw46kOEA_BRMiUYWO';
+const W2_URL = 'https://taliaskincare.app.n8n.cloud/webhook/a003-spike';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const log = (msg, cls) => {
+  const line = document.createElement('div');
+  line.textContent = new Date().toLocaleTimeString('he-IL') + '  ' + msg;
+  if (cls) line.className = cls;
+  $('log').prepend(line);
+};
+
+function listen() {
+  sb.channel('spike')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' },
+        p => log('בדיקה 1 ✓ זמן אמת: ' + p.eventType + ' ב־messages', 'ok'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' },
+        p => log('בדיקה 1 ✓ זמן אמת: ' + p.eventType + ' ב־conversations', 'ok'))
+    .subscribe(s => log('ערוץ זמן אמת: ' + s, s === 'SUBSCRIBED' ? 'ok' : null));
+}
+
+async function showState() {
+  const { data } = await sb.auth.getSession();
+  const on = !!data.session;
+  $('login').hidden = on;
+  $('tests').hidden = !on;
+  if (on) listen();
+}
+
+$('btnLogin').onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pw').value });
+  if (error) return log('כניסה נכשלה: ' + error.message, 'bad');
+  log('כניסה הצליחה', 'ok');
+  showState();
+};
+
+$('btnOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function callW2(withJwt) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (withJwt) {
+    const { data } = await sb.auth.getSession();
+    headers.Authorization = 'Bearer ' + data.session.access_token;
+  }
+  try {
+    const r = await fetch(W2_URL, { method: 'POST', headers, body: JSON.stringify({ text: 'ping' }) });
+    const body = await r.text();
+    const pass = withJwt ? r.status === 200 : r.status === 401;
+    log((withJwt ? 'בדיקה 2' : 'בדיקה 3') + (pass ? ' ✓ ' : ' ✗ ') + r.status + ' ' + body, pass ? 'ok' : 'bad');
+  } catch (e) {
+    log((withJwt ? 'בדיקה 2' : 'בדיקה 3') + ' ✗ שגיאת רשת/CORS: ' + e.message, 'bad');
+  }
+}
+$('btnW2').onclick = () => callW2(true);
+$('btnW2bad').onclick = () => callW2(false);
+
+showState();
+</script>
+</body>
+</html>
