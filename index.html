@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>תיבת שירות 444</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#303E49">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -95,6 +98,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
   <img src="logo.svg" alt="TALIA">
   <h1>תיבת שירות 444</h1>
   <span class="sp"></span>
+  <button id="alerts" class="link" hidden></button>
   <span id="live" hidden>מחובר</span>
   <button id="out" class="link" hidden>יציאה</button>
 </header>
@@ -178,7 +182,8 @@ $('out').onclick = async () => { await release(cur); await sb.auth.signOut(); };
 
 sb.auth.onAuthStateChange((ev, session) => {
   const on = !!session;
-  $('login').hidden = on; $('app').hidden = !on; $('out').hidden = !on; $('live').hidden = !on;
+  $('login').hidden = on; $('app').hidden = !on; $('out').hidden = !on; $('live').hidden = !on; $('alerts').hidden = !on;
+  setTimeout(renderAlerts, 0);
   if (on && !channel) setTimeout(start, 0); // defer: supabase-js can deadlock on calls inside this callback
   if (!on && channel) { sb.removeChannel(channel); channel = null; convs.clear(); cur = null; }
 });
@@ -219,6 +224,10 @@ function start() {
       if (p.new && p.new.id === cur) renderThreadChrome();
     })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => {
+      if (p.new.direction === 'in') {
+        const viewing = p.new.conversation_id === cur && !document.hidden && document.hasFocus();
+        if (!viewing) { chime(); notify(p.new); }
+      }
       if (p.new.conversation_id !== cur) return;
       if (!msgs.some(m => m.id === p.new.id)) { msgs.push(p.new); renderMsgs(true); }
       if (p.new.direction === 'in' && mine(convs.get(cur))) sb.from('conversations').update({ unread_count: 0 }).eq('id', cur);
@@ -265,6 +274,56 @@ function renderList() {
   }
   const unread = [...convs.values()].reduce((s, c) => s + (c.status !== 'done' ? c.unread_count : 0), 0);
   document.title = (unread ? `(${unread}) ` : '') + 'תיבת שירות 444';
+  try { if (navigator.setAppBadge) unread ? navigator.setAppBadge(unread) : navigator.clearAppBadge(); } catch {}
+}
+
+/* ---------- alerts: system notification + chime ---------- */
+let soundOn = true, actx = null;
+try { soundOn = localStorage.getItem('inboxSound') !== 'off'; } catch {}
+const canNotify = 'Notification' in window;
+function renderAlerts() {
+  const b = $('alerts');
+  if (!canNotify) { b.textContent = soundOn ? 'צליל: פועל' : 'צליל: כבוי'; return; }
+  const p = Notification.permission;
+  if (p === 'default') { b.textContent = 'הפעלת התראות'; b.title = ''; }
+  else if (p === 'denied') { b.textContent = 'התראות חסומות'; b.title = 'לאפשר התראות בהגדרות האתר בדפדפן (סמל המנעול ליד הכתובת)'; }
+  else { b.textContent = soundOn ? 'צליל: פועל' : 'צליל: כבוי'; b.title = 'לחיצה מפעילה או משתיקה את הצליל'; }
+}
+$('alerts').onclick = async () => {
+  unlockAudio();
+  if (canNotify && Notification.permission === 'default') { await Notification.requestPermission(); renderAlerts(); return; }
+  soundOn = !soundOn;
+  try { localStorage.setItem('inboxSound', soundOn ? 'on' : 'off'); } catch {}
+  renderAlerts();
+  if (soundOn) chime();
+};
+function unlockAudio() { try { actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume(); } catch {} }
+document.addEventListener('pointerdown', unlockAudio, { once: true });
+document.addEventListener('keydown', unlockAudio, { once: true });
+function chime() {
+  if (!soundOn) return;
+  try {
+    unlockAudio();
+    const t0 = actx.currentTime;
+    for (const [f, d] of [[880, 0], [1318.5, 0.13]]) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.22, t0 + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.4);
+      o.connect(g).connect(actx.destination);
+      o.start(t0 + d); o.stop(t0 + d + 0.45);
+    }
+  } catch {}
+}
+function notify(m) {
+  if (!canNotify || Notification.permission !== 'granted') return;
+  if (!document.hidden && document.hasFocus()) return; // window in front: the list already shows it
+  const c = convs.get(m.conversation_id);
+  try {
+    const n = new Notification('הודעה חדשה ב־444', { body: 'מ־' + (c ? label(c) : 'לקוחה'), tag: m.conversation_id, icon: 'icon-192.png', silent: true });
+    n.onclick = () => { window.focus(); openConv(m.conversation_id); n.close(); };
+  } catch {}
 }
 $('tOpen').onclick = () => { tab = 'open'; $('tOpen').classList.add('on'); $('tDone').classList.remove('on'); renderList(); };
 $('tDone').onclick = () => { tab = 'done'; $('tDone').classList.add('on'); $('tOpen').classList.remove('on'); renderList(); };
