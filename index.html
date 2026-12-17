@@ -34,12 +34,12 @@ header .sp{flex:1}
 #live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--input)}
 #live.on::before{background:var(--blue)}
 
-#login{max-width:360px;margin:12vh auto 0;padding:0 16px;text-align:center}
-#login img{height:40px;margin-bottom:28px}
+#login,#setpw{max-width:360px;margin:12vh auto 0;padding:0 16px;text-align:center}
+#login img,#setpw img{height:40px;margin-bottom:28px}
 #login h2{font-weight:400;font-size:26px;margin:0 0 24px}
-#login form{display:grid;gap:12px;text-align:start}
-#login input{width:100%;padding:12px 14px;border:1px solid var(--input);border-radius:2px;font-size:16px;background:#fff}
-#login .btn{margin-top:8px;padding:12px}
+#login form,#setpw form{display:grid;gap:12px;text-align:start}
+#login input,#setpw input{width:100%;padding:12px 14px;border:1px solid var(--input);border-radius:2px;font-size:16px;background:#fff}
+#login .btn,#setpw .btn{margin-top:8px;padding:12px}
 #loginErr{color:var(--warn);min-height:24px;font-size:15px}
 
 #app{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 64px)}
@@ -126,6 +126,16 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
   </form>
 </section>
 
+<section id="setpw" hidden>
+  <h2>בחירת סיסמה לתיבה</h2>
+  <form id="spf">
+    <input id="pw1" type="password" placeholder="סיסמה חדשה (לפחות 10 תווים)" autocomplete="new-password" minlength="10" required>
+    <input id="pw2" type="password" placeholder="שוב את הסיסמה" autocomplete="new-password" minlength="10" required>
+    <div id="spErr" role="alert"></div>
+    <button class="btn" type="submit">שמירה וכניסה</button>
+  </form>
+</section>
+
 <div id="app" hidden>
   <aside>
     <div class="tabs" role="tablist">
@@ -193,7 +203,21 @@ $('lf').addEventListener('submit', async e => {
 });
 $('out').onclick = async () => { await release(cur); await sb.auth.signOut(); };
 
+/* invite / reset link: the person picks her own password before the inbox opens */
+let needPw = /type=(invite|recovery)/.test(location.hash);
+$('spf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const a = $('pw1').value, b = $('pw2').value;
+  if (a !== b) { $('spErr').textContent = 'הסיסמאות לא זהות'; return; }
+  const { error } = await sb.auth.updateUser({ password: a });
+  if (error) { $('spErr').textContent = 'השמירה נכשלה: ' + (error.message || ''); return; }
+  needPw = false; history.replaceState(null, '', './'); location.reload();
+});
+
 sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') needPw = true;
+  $('setpw').hidden = !(session && needPw);
+  if (session && needPw) { $('login').hidden = true; $('app').hidden = true; return; }
   const on = !!session;
   $('login').hidden = on; $('app').hidden = !on; $('out').hidden = !on; $('live').hidden = !on; $('alerts').hidden = !on;
   setTimeout(renderAlerts, 0);
