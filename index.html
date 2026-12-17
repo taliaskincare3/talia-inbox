@@ -111,6 +111,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
   <h1>תיבת שירות 444</h1>
   <span class="sp"></span>
   <button id="alerts" class="link" hidden></button>
+  <button id="push" class="link" hidden></button>
   <span id="live" hidden>מחובר</span>
   <button id="out" class="link" hidden>יציאה</button>
 </header>
@@ -196,9 +197,50 @@ sb.auth.onAuthStateChange((ev, session) => {
   const on = !!session;
   $('login').hidden = on; $('app').hidden = !on; $('out').hidden = !on; $('live').hidden = !on; $('alerts').hidden = !on;
   setTimeout(renderAlerts, 0);
+  setTimeout(() => renderPush(on), 0);
   if (on && !channel) setTimeout(start, 0); // defer: supabase-js can deadlock on calls inside this callback
   if (!on && channel) { sb.removeChannel(channel); channel = null; convs.clear(); cur = null; }
 });
+
+/* ---------- phone push (Android + iPhone home-screen app) ---------- */
+const VAPID = 'BJhn2Ayid9cDYpNJgty56KzjTbU7UGitWKBkzkD3ynKUJmnrNyr-i6eODsGPG01olFK-RY91ctxzGjbs9K6bR9Q';
+const isPhone = matchMedia('(pointer:coarse)').matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let swReg = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; renderPush(!$('app').hidden); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) openConv(e.data.open); });
+}
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, ch => ch.charCodeAt(0)); };
+async function renderPush(on) {
+  const b = $('push');
+  b.hidden = !on || !isPhone;
+  if (b.hidden) return;
+  if (isIOS && !standalone) { b.textContent = 'התראות: להוסיף קודם למסך הבית'; b.title = 'בספארי: שיתוף ← הוספה למסך הבית, ואז לפתוח מהאייקון'; return; }
+  if (!swReg || !('PushManager' in window)) { b.textContent = 'התראות לא נתמכות כאן'; return; }
+  const sub = await swReg.pushManager.getSubscription();
+  b.textContent = sub ? 'התראות בטלפון: פועלות' : 'הפעלת התראות בטלפון';
+}
+$('push').onclick = async () => {
+  const b = $('push');
+  if (!swReg || !('PushManager' in window)) return;
+  try {
+    const old = await swReg.pushManager.getSubscription();
+    if (old) {
+      if (!confirm('לכבות את ההתראות בטלפון הזה?')) return;
+      await sb.from('push_subscriptions').delete().eq('endpoint', old.endpoint);
+      await old.unsubscribe();
+      return renderPush(true);
+    }
+    if (await Notification.requestPermission() !== 'granted') { b.textContent = 'התראות חסומות בהגדרות הטלפון'; return; }
+    const sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' });
+    if (error) { await sub.unsubscribe(); b.textContent = 'ההרשמה נכשלה, לנסות שוב'; return; }
+    renderPush(true);
+  } catch { b.textContent = 'ההרשמה נכשלה, לנסות שוב'; }
+};
 
 /* ---------- data ---------- */
 async function loadConvs() {
@@ -207,7 +249,9 @@ async function loadConvs() {
   convs.clear();
   for (const c of data) convs.set(c.id, c);
   renderList(); renderThreadChrome();
+  if (pendingOpen && convs.has(pendingOpen)) { const id = pendingOpen; pendingOpen = null; history.replaceState(null, '', './'); openConv(id); }
 }
+let pendingOpen = new URLSearchParams(location.search).get('c'); // opened from a push alert
 async function loadMsgs(id) {
   const { data } = await sb.from('messages').select('*').eq('conversation_id', id).order('created_at', { ascending: true }).limit(1000);
   if (cur === id) { msgs = data || []; renderMsgs(true); }
