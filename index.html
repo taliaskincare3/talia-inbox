@@ -220,6 +220,7 @@ async function renderPush(on) {
   if (isIOS && !standalone) { b.textContent = 'התראות: להוסיף קודם למסך הבית'; b.title = 'בספארי: שיתוף ← הוספה למסך הבית, ואז לפתוח מהאייקון'; return; }
   if (!swReg || !('PushManager' in window)) { b.textContent = 'התראות לא נתמכות כאן'; return; }
   const sub = await swReg.pushManager.getSubscription();
+  if (sub) { const j = sub.toJSON(); sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }).then(() => {}); } // re-sync if the server dropped it
   b.textContent = sub ? 'התראות בטלפון: פועלות' : 'הפעלת התראות בטלפון';
 }
 $('push').onclick = async () => {
