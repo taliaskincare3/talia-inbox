@@ -205,6 +205,17 @@ $('out').onclick = async () => { await release(cur); await sb.auth.signOut(); };
 
 /* invite / reset link: the person picks her own password before the inbox opens */
 let needPw = /type=(invite|recovery)/.test(location.hash);
+{ // one-time link made by staff-admin: ?t=<token_hash>&k=<invite|recovery>
+  const q = new URLSearchParams(location.search), th = q.get('t'), k = q.get('k');
+  if (th && (k === 'invite' || k === 'recovery' || k === 'magiclink' || k === 'signup')) {
+    needPw = true;
+    history.replaceState(null, '', './');
+    setTimeout(async () => {
+      const { error } = await sb.auth.verifyOtp({ token_hash: th, type: k });
+      if (error) { needPw = false; $('loginErr').textContent = 'הקישור כבר נוצל או שפג תוקפו. לבקש קישור חדש.'; }
+    }, 0);
+  }
+}
 $('spf').addEventListener('submit', async e => {
   e.preventDefault();
   const a = $('pw1').value, b = $('pw2').value;
