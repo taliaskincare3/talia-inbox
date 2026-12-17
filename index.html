@@ -87,6 +87,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 #composer .row{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
 #composer .hint{font-size:13px;color:var(--mute);flex:1}
 #sendErr{color:var(--warn);font-size:15px}
+.m a.lnk{color:inherit;text-decoration:underline;word-break:break-all;unicode-bidi:isolate;direction:ltr}
 .emo-wrap{position:relative}
 #emoBtn{background:#fff;border:1px solid var(--input);border-radius:2px;width:42px;height:42px;font-size:22px;line-height:1;cursor:pointer}
 #emoBtn:hover,#emoBtn[aria-expanded="true"]{background:var(--alt)}
@@ -531,6 +532,27 @@ function mediaUrl(path) {
   return p;
 }
 const STATUS = { sent: ['✓', 'נשלחה'], delivered: ['✓✓', 'נמסרה'], read: ['✓✓', 'נקראה'], failed: ['!', 'השליחה נכשלה'] };
+// Text → DOM with clickable http(s) links. Built with nodes only (never innerHTML).
+function linkify(text) {
+  const f = document.createDocumentFragment();
+  const re = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    let url = m[0].replace(/[.,!?;:)\]}״"']+$/, '');
+    f.append(text.slice(last, m.index));
+    const href = /^www\./i.test(url) ? 'https://' + url : url;
+    try {
+      const u = new URL(href);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') throw 0;
+      const a = mk('a', 'lnk', url); a.href = u.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      f.append(a);
+    } catch { f.append(url); }
+    last = m.index + url.length;
+    re.lastIndex = last;
+  }
+  f.append(text.slice(last));
+  return f;
+}
 function renderMsgs(scroll) {
   const box = $('msgs');
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -547,8 +569,8 @@ function renderMsgs(scroll) {
       mediaUrl(m.media_path).then(u => { if (u) { img.src = u; a.href = u; } });
       a.append(img); el.append(a);
       const cap = (m.body || '').split('\n').slice(1).join('\n');
-      if (cap) el.append(mk('div', 'cap', cap));
-    } else el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`, m.body || '');
+      if (cap) { const c = mk('div', 'cap'); c.append(linkify(cap)); el.append(c); }
+    } else { el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`); el.append(linkify(m.body || '')); }
     const sm = mk('small', '', new Date(m.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }));
     if (m.direction === 'out' && STATUS[m.status]) {
       const st = mk('span', `st ${m.status}`, ' ' + STATUS[m.status][0]); st.title = STATUS[m.status][1];
