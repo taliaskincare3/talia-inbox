@@ -242,8 +242,7 @@ function start() {
     })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => {
       if (p.new.direction === 'in') {
-        const viewing = p.new.conversation_id === cur && !document.hidden && document.hasFocus();
-        if (!viewing) { chime(); notify(p.new); }
+        chime(); notify(p.new); // every inbound message pings, also in an open conversation
       }
       if (p.new.conversation_id !== cur) return;
       if (!msgs.some(m => m.id === p.new.id)) { msgs.push(p.new); renderMsgs(true); }
@@ -338,7 +337,7 @@ function notify(m) {
   if (!document.hidden && document.hasFocus()) return; // window in front: the list already shows it
   const c = convs.get(m.conversation_id);
   try {
-    const n = new Notification('הודעה חדשה ב־444', { body: 'מ־' + (c ? label(c) : 'לקוחה'), tag: m.conversation_id, icon: 'icon-192.png', silent: true });
+    const n = new Notification('הודעה חדשה ב־444', { body: 'מ־' + (c ? label(c) : 'לקוחה'), tag: m.conversation_id, renotify: true, icon: 'icon-192.png', silent: true });
     n.onclick = () => { window.focus(); openConv(m.conversation_id); n.close(); };
   } catch {}
 }
