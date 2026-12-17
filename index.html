@@ -87,6 +87,14 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 #composer .row{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
 #composer .hint{font-size:13px;color:var(--mute);flex:1}
 #sendErr{color:var(--warn);font-size:15px}
+.emo-wrap{position:relative}
+#emoBtn{background:#fff;border:1px solid var(--input);border-radius:2px;width:42px;height:42px;font-size:22px;line-height:1;cursor:pointer}
+#emoBtn:hover,#emoBtn[aria-expanded="true"]{background:var(--alt)}
+#emoPop{position:absolute;bottom:50px;inset-inline-start:0;z-index:20;background:#fff;border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.12);padding:10px 12px;width:300px}
+#emoPop h4{margin:4px 0 6px;font-size:13px;font-weight:400;color:var(--mute)}
+#emoPop .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+#emoPop .grid button{background:none;border:0;font-size:22px;padding:4px 0;cursor:pointer;border-radius:4px}
+#emoPop .grid button:hover,#emoPop .grid button:focus-visible{background:var(--alt)}
 .note{background:var(--alt);border:1px solid var(--line);padding:14px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .note p{margin:0;flex:1}
 #none{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:24px}
@@ -394,8 +402,44 @@ function renderComposer(c, left) {
   const row = mk('div', 'row');
   const err = mk('span', ''); err.id = 'sendErr'; err.setAttribute('role', 'alert');
   const b = mk('button', 'btn', 'שליחה'); b.id = 'sendBtn'; b.onclick = send;
-  row.append(mk('span', 'hint', 'Enter לשליחה · Shift+Enter לשורה חדשה'), err, b);
+  row.append(emojiPicker(ta), mk('span', 'hint', 'Enter לשליחה · Shift+Enter לשורה חדשה'), err, b);
   box.append(ta, row);
+}
+const EMOJI = [
+  ['של טליה', ['💙','🤍','✨','🌿','🌱','🌸','🌹','💧','🧴','🍊','🍏','☀️','🌙','💫','🫶','🎁']],
+  ['חיוכים', ['😊','🙂','😄','😍','🥰','😘','🤗','😉','🙏','👍','👌','💪','❤️','🎉','🌷','😇']]
+];
+function emojiPicker(ta) {
+  const wrap = mk('div', 'emo-wrap');
+  const btn = mk('button', '', '😊'); btn.id = 'emoBtn'; btn.type = 'button';
+  btn.setAttribute('aria-label', 'הוספת אימוג׳י'); btn.setAttribute('aria-expanded', 'false');
+  const pop = mk('div'); pop.id = 'emoPop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'אימוג׳ים');
+  for (const [title, list] of EMOJI) {
+    pop.append(mk('h4', '', title));
+    const g = mk('div', 'grid');
+    for (const e of list) {
+      const x = mk('button', '', e); x.type = 'button'; x.setAttribute('aria-label', e);
+      x.onclick = () => insertAtCursor(ta, e);
+      g.append(x);
+    }
+    pop.append(g);
+  }
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.onclick = () => { pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); };
+  wrap._close = close;
+  pop.addEventListener('keydown', ev => { if (ev.key === 'Escape') { close(); btn.focus(); } });
+  wrap.append(btn, pop);
+  return wrap;
+}
+document.addEventListener('mousedown', ev => {
+  const w = document.querySelector('.emo-wrap');
+  if (w && w._close && !w.contains(ev.target)) w._close();
+});
+function insertAtCursor(ta, text) {
+  const s = ta.selectionStart ?? ta.value.length, e = ta.selectionEnd ?? s;
+  ta.setRangeText(text, s, e, 'end');
+  ta.dispatchEvent(new Event('input'));
+  ta.focus();
 }
 function saveDraft() { const ta = $('ta'); const id = $('composer').dataset.id; if (ta && id) drafts.set(id, ta.value); }
 
