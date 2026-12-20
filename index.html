@@ -7,6 +7,7 @@
 <title>תיבת שירות 444</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#303E49">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -60,6 +61,8 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 #list .meta{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);flex-wrap:wrap}
 .tag{border:1px solid var(--blue);border-radius:2px;padding:0 6px;font-size:12px;color:var(--ink)}
 .tag.wait{background:var(--mist);border-color:var(--sky)}
+.tag.wait.late{background:#f6e7e2;border-color:var(--warn);color:var(--warn)}
+.m small .rt.late{color:var(--warn)}
 .tag.lock{border-color:var(--input);color:var(--mute)}
 .badge{margin-inline-start:auto;background:var(--ink);color:#fff;border-radius:10px;min-width:20px;height:20px;padding:0 6px;font-size:12px;display:inline-grid;place-items:center;font-weight:500}
 .empty{color:var(--mute);text-align:center;padding:48px 24px}
@@ -182,6 +185,26 @@ const SB_URL = 'https://wgyugcuyqehskmnsajvr.supabase.co';
 const SB_KEY = 'sb_publishable_DYWKnwhIOA-A7dHw46kOEA_BRMiUYWO';
 const SEND_URL = 'https://taliaskincare.app.n8n.cloud/webhook/a003-send';
 const DAY_MS = 24 * 3600e3;
+/* response time in business hours: Sun–Thu 09:00–17:00, Israel time */
+const TARGET_MIN = 60;
+const IL = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+const ilWall = ms => { const p = {}; for (const x of IL.formatToParts(new Date(ms))) p[x.type] = x.value; return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second); };
+function bizMin(a, b) {
+  const la = ilWall(a), lb = ilWall(b);
+  let sum = 0;
+  for (let d = Math.floor(la / DAY_MS) * DAY_MS; d < lb; d += DAY_MS) {
+    if (new Date(d).getUTCDay() > 4) continue;
+    const s = Math.max(la, d + 9 * 3600e3), e = Math.min(lb, d + 17 * 3600e3);
+    if (e > s) sum += e - s;
+  }
+  return sum / 60e3;
+}
+function fmtMin(m) {
+  if (m < 1) return 'פחות מדקה';
+  if (m < 60) return `${Math.round(m)} דק׳`;
+  const h = Math.floor(m / 60), r = Math.round(m % 60);
+  return r ? `${h} שע׳ ו־${r} דק׳` : `${h} שע׳`;
+}
 
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const $ = id => document.getElementById(id);
@@ -386,7 +409,12 @@ function renderList() {
     li.tabIndex = 0;
     li.append(mk('span', 'nm', label(c)), mk('span', 'tm', ago(c.last_message_at)));
     const meta = mk('div', 'meta');
-    if (needsReply(c)) meta.append(mk('span', 'tag wait', 'ממתינה לתשובה'));
+    if (needsReply(c)) {
+      const w = c.waiting_since ? bizMin(t(c.waiting_since), Date.now()) : 0;
+      const tg = mk('span', 'tag wait' + (w >= TARGET_MIN ? ' late' : ''), w >= 1 ? 'ממתינה ' + fmtMin(w) : 'ממתינה לתשובה');
+      tg.title = 'זמן המתנה בשעות הפעילות (א׳–ה׳ 9:00–17:00)';
+      meta.append(tg);
+    }
     else if (awaiting(c)) meta.append(mk('span', 'tag lock', 'החלון נסגר'));
     if (who(c)) meta.append(mk('span', mine(c) ? 'tag' : 'tag lock', who(c)));
     if (c.status === 'done' && c.done_by) meta.append(mk('span', 'tag lock', 'טופלה ע״י ' + c.done_by));
@@ -590,7 +618,7 @@ function renderMsgs(scroll) {
   const box = $('msgs');
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   box.textContent = '';
-  let day = '';
+  let day = '', pendIn = null;
   for (const m of msgs) {
     const d = new Date(m.created_at).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
     if (d !== day) { box.append(mk('div', 'day', d)); day = d; }
@@ -606,6 +634,13 @@ function renderMsgs(scroll) {
     } else { el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`); el.append(linkify(m.body || '')); }
     const hhmm = new Date(m.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
     const sm = mk('small', '', m.direction === 'out' && m.sent_by ? `${m.sent_by} · ${hhmm}` : hhmm);
+    if (m.direction === 'in') { if (pendIn == null) pendIn = t(m.created_at); }
+    else if (m.direction === 'out' && pendIn != null) {
+      const r = bizMin(pendIn, t(m.created_at)); pendIn = null;
+      const rt = mk('span', 'rt' + (r >= TARGET_MIN ? ' late' : ''), ' · נענתה תוך ' + fmtMin(r));
+      rt.title = 'בשעות הפעילות (א׳–ה׳ 9:00–17:00)';
+      sm.append(rt);
+    }
     if (m.direction === 'out' && STATUS[m.status]) {
       const st = mk('span', `st ${m.status}`, ' ' + STATUS[m.status][0]); st.title = STATUS[m.status][1];
       sm.append(st);
