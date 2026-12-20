@@ -185,6 +185,14 @@ const awaiting = c => c.status !== 'done' && c.last_inbound_at && t(c.last_inbou
 const needsReply = c => awaiting(c) && winLeft(c) > 0;
 const lockedByOther = c => c.status === 'in_progress' && c.locked_by && c.locked_by !== OWNER;
 const mine = c => c && c.status === 'in_progress' && c.locked_by === OWNER;
+let MYNAME = null;
+function who(c) {
+  if (!c || c.status !== 'in_progress' || !c.locked_by) return '';
+  const n = c.locked_name;
+  if (mine(c)) return n ? `בטיפול: ${n} (את)` : 'בטיפול שלך';
+  if (n && n === MYNAME) return 'בטיפול שלך במכשיר אחר';
+  return n ? `בטיפול: ${n}` : 'בטיפול במחשב השני';
+}
 const winLeft = c => c && c.last_inbound_at ? DAY_MS - (Date.now() - t(c.last_inbound_at)) : -1;
 function ago(s) {
   const d = (Date.now() - t(s)) / 60e3;
@@ -308,6 +316,7 @@ async function release(id) {
 
 function start() {
   loadConvs();
+  sb.rpc('staff_name').then(({ data }) => { MYNAME = data || null; renderList(); renderThreadChrome(); });
   channel = sb.channel('inbox')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, p => {
       if (p.eventType === 'DELETE') { if (p.old && p.old.id) convs.delete(p.old.id); else return loadConvs(); }
@@ -362,7 +371,8 @@ function renderList() {
     const meta = mk('div', 'meta');
     if (needsReply(c)) meta.append(mk('span', 'tag wait', 'ממתינה לתשובה'));
     else if (awaiting(c)) meta.append(mk('span', 'tag lock', 'החלון נסגר'));
-    if (lockedByOther(c)) meta.append(mk('span', 'tag lock', 'בטיפול במחשב השני'));
+    if (who(c)) meta.append(mk('span', mine(c) ? 'tag' : 'tag lock', who(c)));
+    if (c.status === 'done' && c.done_by) meta.append(mk('span', 'tag lock', 'טופלה ע״י ' + c.done_by));
     if (c.unread_count > 0) meta.append(mk('span', 'badge', String(c.unread_count)));
     li.append(meta);
     li.onclick = () => openConv(c.id);
@@ -466,9 +476,9 @@ function renderComposer(c, left) {
     const n = mk('div', 'note');
     let msg, act = null;
     if (left <= 0) msg = 'חלון 24 השעות נסגר. אפשר לענות רק אחרי שהלקוחה תכתוב שוב.';
-    else if (c.status === 'done') { msg = 'השיחה סומנה כטופלה.'; act = 'לקחת לטיפול'; }
-    else if (lockedByOther(c) && takenFromMe === c.id) { msg = 'השיחה עברה למחשב השני. הטיוטה שלך נשמרה.'; act = 'לקחת בחזרה'; }
-    else if (lockedByOther(c)) { msg = 'השיחה בטיפול במחשב השני.'; act = 'לקחת לטיפול'; }
+    else if (c.status === 'done') { msg = c.done_by ? `השיחה סומנה כטופלה ע״י ${c.done_by}.` : 'השיחה סומנה כטופלה.'; act = 'לקחת לטיפול'; }
+    else if (lockedByOther(c) && takenFromMe === c.id) { msg = (c.locked_name && c.locked_name !== MYNAME ? `השיחה עברה ל${c.locked_name}.` : 'השיחה עברה למכשיר אחר.') + ' הטיוטה שלך נשמרה.'; act = 'לקחת בחזרה'; }
+    else if (lockedByOther(c)) { msg = who(c) + '.'; act = 'לקחת לטיפול'; }
     else { msg = 'השיחה לא בטיפול שלך.'; act = 'לקחת לטיפול'; }
     n.append(mk('p', '', msg));
     if (act) { const b = mk('button', 'btn sec', act); b.onclick = async () => { b.disabled = true; await take(c.id); }; n.append(b); }
@@ -571,7 +581,8 @@ function renderMsgs(scroll) {
       const cap = (m.body || '').split('\n').slice(1).join('\n');
       if (cap) { const c = mk('div', 'cap'); c.append(linkify(cap)); el.append(c); }
     } else { el = mk('div', `m ${m.direction}${m.type !== 'text' && m.direction === 'in' ? ' media' : ''}`); el.append(linkify(m.body || '')); }
-    const sm = mk('small', '', new Date(m.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }));
+    const hhmm = new Date(m.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    const sm = mk('small', '', m.direction === 'out' && m.sent_by ? `${m.sent_by} · ${hhmm}` : hhmm);
     if (m.direction === 'out' && STATUS[m.status]) {
       const st = mk('span', `st ${m.status}`, ' ' + STATUS[m.status][0]); st.title = STATUS[m.status][1];
       sm.append(st);
