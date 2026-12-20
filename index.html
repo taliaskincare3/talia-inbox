@@ -27,7 +27,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
 header{height:64px;display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid var(--line)}
-header img{height:26px;width:auto}
+header img{height:40px;width:auto;border-radius:3px}
 header h1{font-size:18px;font-weight:400;margin:0;padding-inline-start:16px;border-inline-start:1px solid var(--line);letter-spacing:.02em}
 header .sp{flex:1}
 #live{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
@@ -35,7 +35,7 @@ header .sp{flex:1}
 #live.on::before{background:var(--blue)}
 
 #login,#setpw{max-width:360px;margin:12vh auto 0;padding:0 16px;text-align:center}
-#login img,#setpw img{height:40px;margin-bottom:28px}
+#login img,#setpw img{height:64px;border-radius:3px;margin-bottom:28px}
 #login h2,#setpw h2{font-weight:400;font-size:26px;margin:0 0 24px}
 #login form,#setpw form{display:grid;gap:12px;text-align:start}
 #login input,#setpw input{width:100%;padding:12px 14px;border:1px solid var(--input);border-radius:2px;font-size:16px;background:#fff}
@@ -99,7 +99,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 .note{background:var(--alt);border:1px solid var(--line);padding:14px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .note p{margin:0;flex:1}
 #none{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:24px}
-#none img{height:30px;opacity:.35;margin-bottom:12px}
+#none img{height:56px;border-radius:3px;margin-bottom:12px}
 
 @media(max-width:800px){#app{grid-template-columns:1fr}#app.open aside{display:none}#app:not(.open) #thread{display:none}#th,#msgs,#composer{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -108,7 +108,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 </head>
 <body>
 <header>
-  <img src="logo.svg" alt="TALIA">
+  <img src="logo.png" alt="TALIA">
   <h1>תיבת שירות 444</h1>
   <span class="sp"></span>
   <button id="alerts" class="link" hidden></button>
@@ -146,7 +146,7 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
     <ul id="list"></ul>
   </aside>
   <section id="thread">
-    <div id="none"><div><img src="logo.svg" alt=""><br>בחרי שיחה מהרשימה</div></div>
+    <div id="none"><div><img src="logo.png" alt=""><br>בחרי שיחה מהרשימה</div></div>
     <div id="th" hidden>
       <button id="back" class="link" hidden>→ לרשימה</button>
       <div class="who"><b id="thName"></b><span id="thPhone"></span></div>
