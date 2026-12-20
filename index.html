@@ -33,6 +33,10 @@ header .sp{flex:1}
 #live{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
 #live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--input)}
 #live.on::before{background:var(--blue)}
+.hmenu{display:contents}
+#live{order:1}#out{order:2}
+#menuBtn{display:none;background:none;border:0;font-size:24px;line-height:1;padding:6px 8px;cursor:pointer;color:var(--ink)}
+header:has(#out[hidden]) #menuBtn{display:none!important}
 
 #login,#setpw{max-width:360px;margin:12vh auto 0;padding:0 16px;text-align:center}
 #login img,#setpw img{height:64px;border-radius:3px;margin-bottom:28px}
@@ -101,7 +105,17 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 #none{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:24px}
 #none img{height:56px;border-radius:3px;margin-bottom:12px}
 
-@media(max-width:800px){#app{grid-template-columns:1fr}#app.open aside{display:none}#app:not(.open) #thread{display:none}#th,#msgs,#composer{padding-inline:16px}}
+@media(max-width:800px){#app{grid-template-columns:1fr}#app.open aside{display:none}#app:not(.open) #thread{display:none}#th,#msgs,#composer{padding-inline:16px}
+  header{height:56px;gap:10px;padding:0 12px;position:relative}
+  header img{height:28px}
+  header h1{font-size:17px;padding-inline-start:10px}
+  header h1 .full{display:none}
+  #live{font-size:0;gap:0}
+  #menuBtn{display:block}
+  .hmenu{display:none;position:absolute;top:100%;inset-inline-end:8px;z-index:30;flex-direction:column;min-width:210px;padding:6px 0;background:#fff;border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.12)}
+  header.mopen .hmenu{display:flex}
+  .hmenu button{padding:12px 16px;text-align:start;order:0}
+  #app{height:calc(100vh - 56px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 [hidden]{display:none!important}
 </style>
@@ -109,12 +123,15 @@ aside{background:var(--alt);border-inline-end:1px solid var(--line);display:flex
 <body>
 <header>
   <img src="logo.png" alt="TALIA">
-  <h1>תיבת שירות 444</h1>
+  <h1><span class="full">תיבת שירות </span>444</h1>
   <span class="sp"></span>
-  <button id="alerts" class="link" hidden></button>
-  <button id="push" class="link" hidden></button>
   <span id="live" hidden>מחובר</span>
-  <button id="out" class="link" hidden>יציאה</button>
+  <button id="menuBtn" aria-label="תפריט" aria-expanded="false" aria-controls="hmenu">☰</button>
+  <div class="hmenu" id="hmenu">
+    <button id="alerts" class="link" hidden></button>
+    <button id="push" class="link" hidden></button>
+    <button id="out" class="link" hidden>יציאה</button>
+  </div>
 </header>
 
 <section id="login" hidden>
@@ -433,7 +450,13 @@ function notify(m) {
   } catch {}
 }
 $('tOpen').onclick = () => { tab = 'open'; $('tOpen').classList.add('on'); $('tDone').classList.remove('on'); renderList(); };
-$('tDone').onclick = () => { tab = 'done'; $('tDone').classList.add('on'); $('tOpen').classList.remove('on'); renderList(); };
+{ const hd = document.querySelector('header'), mb = $('menuBtn');
+  const setMenu = o => { hd.classList.toggle('mopen', o); mb.setAttribute('aria-expanded', o); };
+  mb.onclick = e => { e.stopPropagation(); setMenu(!hd.classList.contains('mopen')); };
+  $('hmenu').addEventListener('click', () => setMenu(false));
+  document.addEventListener('click', e => { if (!hd.contains(e.target)) setMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); }); }
+$('tDone').onclick =() => { tab = 'done'; $('tDone').classList.add('on'); $('tOpen').classList.remove('on'); renderList(); };
 
 /* ---------- thread ---------- */
 async function openConv(id) {
