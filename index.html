@@ -347,7 +347,10 @@ async function claim(id) {
 }
 async function take(id) {
   takenFromMe = null;
-  await sb.rpc('take_conversation', { p_id: id, p_owner: OWNER });
+  const { error } = await sb.rpc('take_conversation', { p_id: id, p_owner: OWNER });
+  if (error) { alert('לא הצלחנו לקחת את השיחה לטיפול. לרענן ולנסות שוב.'); renderThreadChrome(); return; }
+  const { data } = await sb.from('conversations').select('*').eq('id', id).single(); // don't wait for realtime
+  if (data) { convs.set(id, data); renderList(); renderThreadChrome(); }
 }
 async function release(id) {
   const c = id && convs.get(id);
@@ -488,15 +491,13 @@ $('tDone').onclick =() => { tab = 'done'; $('tDone').classList.add('on'); $('tOp
 
 /* ---------- thread ---------- */
 async function openConv(id) {
-  if (cur && cur !== id) { saveDraft(); await release(cur); }
+  if (cur && cur !== id) saveDraft(); // viewing never locks or releases: only "take" locks, "done" or logout releases
   cur = id; msgs = [];
   $('app').classList.add('open');
   renderList(); renderThreadChrome(); renderMsgs(true);
-  const c = convs.get(id);
-  if (c && c.status !== 'done' && !lockedByOther(c)) await claim(id);
   loadMsgs(id);
 }
-$('back').onclick = async () => { saveDraft(); await release(cur); cur = null; $('app').classList.remove('open'); renderList(); renderThreadChrome(); };
+$('back').onclick = async () => { saveDraft(); cur = null; $('app').classList.remove('open'); renderList(); renderThreadChrome(); };
 $('done').onclick = async () => {
   if (!cur) return;
   saveDraft();
